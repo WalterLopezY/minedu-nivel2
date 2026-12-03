@@ -131,8 +131,10 @@ No necesita el Excel. Su lógica está en `generador.js` (al cambiarlo, subir el
    (Solicitud/Incidente) y nota; el speech formal se arma solo. Si reescribes un título tuyo, el botón pasa a *Actualizar*.
    Los "Agregados por mí" cuyo título ya existe en el catálogo se ocultan solos (dedupe por `normTit`). Plantillas por
    ticket padre (fijas en `PLANTILLAS` y las tuyas con *Guardar selección como plantilla*).
-   Identificador opcional de equipo/usuario: si se llena, el asunto queda "… en Equipo 01" y cada equipo/usuario va en su
-   pestaña.
+   Identificador de equipo/usuario como BURBUJAS: se escribe un usuario o equipo y con TAB/Enter/coma se crea una burbuja
+   (chip). Al preparar, cada burbuja es una pestaña. Si la burbuja coincide con un usuario de la base/directorio, jala sus
+   datos para el cuerpo (varios usuarios); si no coincide, usa el usuario del formulario (varios equipos del mismo usuario).
+   El asunto queda "… en VROBLES - Ticket Padre: … - Sin Notificar - Por Regularizar." (identsChips, resolverUsuario en generador.js).
 3. **Envío**: **ABRIR SIGUIENTE CORREO** abre en Outlook web el siguiente correo listo (solo se da Enviar). También botón
    *Escritorio* por correo y, en una PC con Outlook clásico, el envío de todos de golpe (.ps1: clic derecho → Ejecutar con PowerShell).
 Pestañas (lotes): bajo un mismo ticket padre, cada PREPARAR crea una pestaña por equipo/usuario (etiqueta = identificador
@@ -150,7 +152,7 @@ los datos de la persona pero conserva padre, tickets marcados y pestañas. *Limp
      `directorio_minedu.csv` → *Importar directorio*. Uso interno, solo para ubicar usuarios.
    - **Exportar a Excel**: usuarios, historial (un renglón por ticket hijo), speeches propios y tickets hijo propios.
 
-Formato del asunto: `<Ticket hijo> - Ticket Padre: <N.º> - Sin Notificacion - Por Regularizar.` El cuerpo repite el asunto y
+Formato del asunto: `<Ticket hijo> - Ticket Padre: <N.º> - Sin Notificar - Por Regularizar.` El cuerpo repite el asunto y
 luego `Usuario|Usuaria: Nombre (USUARIO)`, `Lugar: Sede - Área - Piso N`, `Anexo: …` y `Por Regularizar con <operador>`.
 Para cambiar textos: `CATALOGO`, `MOTIVOS`, `PLANTILLAS`, `armarAsunto()` y `armarCuerpo()` al inicio de `generador.js`.
 

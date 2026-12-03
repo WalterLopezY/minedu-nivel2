@@ -276,7 +276,7 @@
   const sinAcentos = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '');
 
   function armarAsunto(titulo, d){
-    return sinAcentos(`${titulo}${d.ident ? ' en ' + d.ident : ''} - Ticket Padre: ${d.padre} - Sin Notificacion - Por Regularizar.`);
+    return sinAcentos(`${titulo}${d.ident ? ' en ' + d.ident : ''} - Ticket Padre: ${d.padre} - Sin Notificar - Por Regularizar.`);
   }
   // El cuerpo empieza repitiendo el asunto; luego usuario, lugar (sede - area - piso) y anexo.
   function armarCuerpo(d, asunto){
@@ -411,24 +411,54 @@
     return { faltan, campos };
   }
 
-  function generar(){
-    const d = datos(), sel = seleccionadas();
-    document.querySelectorAll('#genTickets .campo-falta').forEach(el => el.classList.remove('campo-falta'));
-    const { faltan, campos } = validar(d, sel);
-    if(faltan.length){
-      $('genMsg').innerHTML = `<div class="mn-validation err"><i class="bi bi-exclamation-circle-fill"></i> Falta completar: ${esc(faltan.join(', '))}.</div>`;
-      campos.forEach(id => { const el = $(id); if(el) el.classList.add('campo-falta'); });
-      if(!sel.length) $('genLista').classList.add('campo-falta');
-      // llevar al primer campo que falta, o al aviso
-      const primero = campos.length ? $(campos[0]) : $('genMsg');
-      primero.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      if(campos.length) setTimeout(() => $(campos[0]).focus(), 300);
-      return;
+  // ---------------- identificadores como burbujas (chips) ----------------
+  // En el cuadro "Identificador" se escribe un usuario o equipo y con TAB (o Enter o coma)
+  // se convierte en una burbuja. Al preparar, cada burbuja genera su propia pestaña.
+  let identsChips = [];
+  function renderChips(){
+    const c = $('genIdentChips'); if(!c) return;
+    c.innerHTML = identsChips.map((t, i) =>
+      `<span class="gen-chip">${esc(t)}<button type="button" class="gen-chip-x" data-i="${i}" aria-label="Quitar">&times;</button></span>`).join('');
+  }
+  function agregarChip(){
+    const partes = String($('genIdent').value).split(',').map(s => limpio(s)).filter(Boolean);
+    partes.forEach(p => { if(!identsChips.some(x => x.toLowerCase() === p.toLowerCase())) identsChips.push(p); });
+    $('genIdent').value = ''; renderChips();
+  }
+
+  // Busca un usuario (por usuario exacto o por nombre) en tu base y en el directorio MINEDU
+  function resolverUsuario(txt){
+    const U = limpio(txt).toUpperCase();
+    if(usuarios[U]) return { ...usuarios[U] };
+    let p = directorio.lista.find(x => x.u === U);
+    if(!p){
+      const toks = sinTilde(limpio(txt)).split(' ').filter(Boolean);
+      if(toks.length){
+        const m = directorio.lista.filter(x => toks.every(t => sinTilde(x.n + ' ' + x.u).includes(t)));
+        if(m.length === 1) p = m[0];
+      }
     }
-    $('genLista').classList.remove('campo-falta');
-    $('genMsg').innerHTML = `<div class="gen-listo"><i class="bi bi-check-circle-fill"></i> ${sel.length} correos preparados en la pestaña «${esc(d.ident || d.usuario)}». Todavía NO se envió nada: envíalos en el paso 3 con <strong>ABRIR SIGUIENTE CORREO</strong>.</div>`;
-    const nuevo = {
-      id: Date.now().toString(36), fecha: new Date().toISOString(),
+    if(p) return { nombre: tituloNombre(p.n), usuario: p.u, area: p.a, contacto: p.t, trato: 'Usuario' };
+    return null;
+  }
+
+  // Validación de los datos COMUNES (sin el usuario), para el caso de varias burbujas
+  function validarComun(d, sel){
+    const faltan = [], campos = [];
+    const pedir = (c, et, id) => { if(c){ faltan.push(et); if(id) campos.push(id); } };
+    pedir(!d.padre, 'N.º de ticket padre', 'genPadre');
+    pedir(!d.sede, 'sede', 'genSede');
+    pedir(!d.piso, 'piso', 'genPiso');
+    pedir(!d.area, 'área', 'genArea');
+    pedir($('genMotivo').value === 'otro' && !d.caso, 'caso encontrado', 'genMotivoOtro');
+    pedir(!sel.length, 'al menos un ticket hijo de la lista', null);
+    return { faltan, campos };
+  }
+
+  function construirLote(d, sel){
+    return {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      fecha: new Date().toISOString(),
       padre: d.padre, usuario: d.usuario, nombre: d.nombre, trato: d.trato, ident: d.ident,
       etiqueta: d.ident || d.usuario || ('Lote ' + (lotes.length + 1)), motivo: d.motivo, motivoTxt: d.motivoTxt,
       items: sel.map(it => {
@@ -437,15 +467,79 @@
                  propio: sp.propio, casoOrig: sp.orig.caso, accionOrig: sp.orig.accion, enviado: false };
       })
     };
-    guardarUsuario(d);
-    historial.unshift(nuevo);
+  }
+
+  function mostrarError(msg, campos){
+    $('genMsg').innerHTML = `<div class="mn-validation err"><i class="bi bi-exclamation-circle-fill"></i> Falta completar: ${esc(msg)}.</div>`;
+    (campos || []).forEach(id => { const el = $(id); if(el) el.classList.add('campo-falta'); });
+    const primero = (campos && campos.length) ? $(campos[0]) : $('genMsg');
+    primero.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if(campos && campos.length) setTimeout(() => $(campos[0]).focus(), 300);
+  }
+
+  function generar(){
+    const base = datos(), sel = seleccionadas();
+    document.querySelectorAll('#genTickets .campo-falta').forEach(el => el.classList.remove('campo-falta'));
+
+    // burbujas + lo que quede escrito sin convertir en burbuja
+    const chips = [...identsChips];
+    const pend = limpio($('genIdent').value);
+    if(pend) chips.push(pend);
+    const idents = [...new Set(chips.map(c => limpio(c)).filter(Boolean))];
+
+    // armar los datos de cada lote (pestaña)
+    let lotesData = [];
+    if(idents.length <= 1){
+      const d = { ...base, ident: idents[0] || '' };
+      const { faltan, campos } = validar(d, sel);
+      if(faltan.length){ if(!sel.length) $('genLista').classList.add('campo-falta'); mostrarError(faltan.join(', '), campos); return; }
+      lotesData = [d];
+    } else {
+      // varias burbujas: los datos de arriba (sede, piso, área) son comunes; el usuario sale de cada burbuja
+      const comun = validarComun(base, sel);
+      if(comun.faltan.length){ if(!sel.length) $('genLista').classList.add('campo-falta'); mostrarError(comun.faltan.join(', '), comun.campos); return; }
+      const formUserFilled = !!(base.nombre && base.usuario);
+      const sinDatos = [];
+      idents.forEach(id => {
+        if(formUserFilled){
+          lotesData.push({ ...base, ident: id });                 // mismo usuario, varios equipos
+        } else {
+          const u = resolverUsuario(id);                          // varios usuarios: cada burbuja es una persona
+          if(u) lotesData.push({ ...base, ident: id, nombre: u.nombre, usuario: u.usuario,
+                                 area: u.area || base.area, contacto: u.contacto || base.contacto, trato: u.trato || 'Usuario' });
+          else sinDatos.push(id);
+        }
+      });
+      if(sinDatos.length){
+        $('genMsg').innerHTML = `<div class="mn-validation err"><i class="bi bi-exclamation-circle-fill"></i> No encontré en tu base ni en el directorio a: <strong>${esc(sinDatos.join(', '))}</strong>. Escribe arriba los datos de un usuario (se usan para las burbujas de equipo), o escribe en las burbujas usuarios que estén en tu directorio.</div>`;
+        $('genMsg').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+    }
+
+    $('genLista').classList.remove('campo-falta');
+
+    // crear las pestañas
+    let primerIdx = -1;
+    lotesData.forEach(d => {
+      const nuevo = construirLote(d, sel);
+      guardarUsuario(d);
+      historial.unshift(nuevo);
+      const mismo = lotes.findIndex(l => l.padre === nuevo.padre && (l.ident || l.usuario) === (nuevo.ident || nuevo.usuario));
+      let idx;
+      if(mismo >= 0){ lotes[mismo] = nuevo; idx = mismo; } else { lotes.push(nuevo); idx = lotes.length - 1; }
+      if(primerIdx < 0) primerIdx = idx;
+    });
     historial = historial.slice(0, MAX_HISTORIAL);
     guardarHistorial();
-    // si ya hay una pestaña del mismo usuario/ident, se reemplaza; si no, se agrega
-    const mismo = lotes.findIndex(l => l.padre === nuevo.padre && (l.ident || l.usuario) === (nuevo.ident || nuevo.usuario));
-    if(mismo >= 0) lotes[mismo] = nuevo; else lotes.push(nuevo);
-    loteActivo = mismo >= 0 ? mismo : lotes.length - 1;
+
+    identsChips = []; $('genIdent').value = ''; renderChips();
+    loteActivo = primerIdx >= 0 ? primerIdx : 0;
     bloque = lotes[loteActivo];
+    const totalCorreos = sel.length * lotesData.length;
+    $('genMsg').innerHTML = `<div class="gen-listo"><i class="bi bi-check-circle-fill"></i> ${lotesData.length > 1
+      ? lotesData.length + ' pestañas preparadas (' + totalCorreos + ' correos en total)'
+      : sel.length + ' correos preparados'}. Todavía NO se envió nada: envíalos en el paso 3 con <strong>ABRIR SIGUIENTE CORREO</strong>.</div>`;
     mostrarBloque();
   }
 
@@ -1267,6 +1361,19 @@
     $('genNuevoTitulo').addEventListener('input', etiquetaBotonAgregar);
 
     $('genBtnGenerar').addEventListener('click', generar);
+
+    // campo identificador como burbujas (chips)
+    renderChips();
+    $('genIdent').addEventListener('keydown', e => {
+      if(e.key === 'Tab' && limpio($('genIdent').value)){ e.preventDefault(); agregarChip(); }
+      else if(e.key === 'Enter'){ e.preventDefault(); if(limpio($('genIdent').value)) agregarChip(); }
+      else if(e.key === ','){ e.preventDefault(); agregarChip(); }
+      else if(e.key === 'Backspace' && !$('genIdent').value && identsChips.length){ identsChips.pop(); renderChips(); }
+    });
+    $('genIdent').addEventListener('blur', () => { if(limpio($('genIdent').value)) agregarChip(); });
+    $('genIdentChips').addEventListener('click', e => { const b = e.target.closest('.gen-chip-x'); if(b){ identsChips.splice(+b.dataset.i, 1); renderChips(); } });
+    $('genIdentBox').addEventListener('click', e => { if(e.target.id === 'genIdentBox' || e.target.id === 'genIdentChips') $('genIdent').focus(); });
+
     // quitar la marca roja de "falta" en cuanto el usuario escribe o marca algo
     $('genTickets').addEventListener('input', e => { if(e.target.classList) e.target.classList.remove('campo-falta'); });
     $('genLista').addEventListener('change', () => $('genLista').classList.remove('campo-falta'));
@@ -1277,6 +1384,7 @@
     // dejando ticket padre, motivo, tickets marcados y las pestañas ya preparadas.
     function limpiarCamposUsuario(){
       ['genNombre','genUsuario','genSede','genPiso','genArea','genContacto','genIdent'].forEach(id => $(id).value = '');
+      identsChips = []; renderChips();
       $('genTrato').value = 'Usuario';
       $('genUsuarioAviso').style.display = 'none';
       document.querySelectorAll('#genTickets .campo-falta').forEach(el => el.classList.remove('campo-falta'));

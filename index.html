@@ -594,6 +594,12 @@
   .gen-tab{ border:1px solid var(--mn-line); background:var(--glass-fuerte); color:var(--mn-muted); border-radius:999px; padding:5px 14px; font-size:13.5px; font-weight:600; }
   .gen-tab:hover{ color:var(--mn-ink); }
   .gen-tab.activo{ background:var(--mn-blue); color:#fff; border-color:var(--mn-blue); }
+  .gen-chipbox{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-height:46px; height:auto; padding:6px 10px; cursor:text; }
+  .gen-chips{ display:contents; }
+  .gen-chip{ display:inline-flex; align-items:center; gap:4px; background:var(--mn-blue); color:#fff; border-radius:999px; padding:3px 6px 3px 12px; font-size:13px; font-weight:600; }
+  .gen-chip-x{ border:none; background:rgba(255,255,255,.25); color:#fff; width:18px; height:18px; line-height:1; border-radius:50%; font-size:14px; display:inline-flex; align-items:center; justify-content:center; padding:0; }
+  .gen-chip-x:hover{ background:rgba(255,255,255,.45); }
+  .gen-chipinput{ border:none; outline:none; background:transparent; flex:1; min-width:180px; color:var(--mn-ink); font:inherit; }
   .gen-tab i{ font-size:12px; }
   .campo-falta, .campo-falta:focus{ border-color:var(--mn-red) !important; box-shadow:0 0 0 .18rem rgba(200,16,46,.18) !important; }
   #genLista.campo-falta{ outline:2px dashed var(--mn-red); outline-offset:6px; border-radius:16px; }
@@ -896,8 +902,11 @@
         </div>
         <div class="gen-f-ancho">
           <label class="form-label small text-muted mb-1" for="genIdent">Identificador de equipo / usuario <span class="text-muted">(opcional · solo si un mismo ticket padre atiende varios equipos o personas)</span></label>
-          <input id="genIdent" class="form-control mn-input" placeholder="Ej.: Equipo 01  ·  Usuario WLOPEZ" autocomplete="off">
-          <p class="small text-muted mt-1 mb-0"><i class="bi bi-info-circle"></i> Si lo llenas, el asunto queda “Actualizacion de Windows Update <strong>en Equipo 01</strong> - Ticket Padre: …”, y cada equipo/usuario queda en su propia pestaña.</p>
+          <div id="genIdentBox" class="form-control mn-input gen-chipbox">
+            <span id="genIdentChips" class="gen-chips"></span>
+            <input id="genIdent" class="gen-chipinput" placeholder="Escribe un usuario o equipo y presiona TAB" autocomplete="off">
+          </div>
+          <p class="small text-muted mt-1 mb-0"><i class="bi bi-info-circle"></i> Escribe y presiona <strong>TAB</strong> (o Enter) para crear una burbuja; agrega las que quieras. Al preparar, <strong>cada burbuja es una pestaña</strong> con sus correos y su speech. Si la burbuja es un usuario de tu directorio, jala sus datos; si es un equipo, usa el usuario que pusiste arriba. El asunto queda “Instalacion de plugin <strong>en VROBLES</strong> - Ticket Padre: … - Sin Notificar - Por Regularizar.”</p>
         </div>
       </div>
       <div id="genUsuarioAviso" class="gen-aviso-usu" style="display:none;"></div>
@@ -2151,6 +2160,6 @@ window.addEventListener('scroll', () => mnHeader.classList.toggle('compacta', wi
 <!-- lógica del informe Word (TdR + OS + Word) -->
 <script src="informe.js"></script>
 <!-- generador de tickets Jason (pestaña 7) -->
-<script src="generador.js?v=13"></script>  <!-- al cambiar generador.js, sube este número (v=5, v=6…) para que el navegador no use la versión vieja -->
+<script src="generador.js?v=14"></script>  <!-- al cambiar generador.js, sube este número (v=5, v=6…) para que el navegador no use la versión vieja -->
 </body>
 </html>
